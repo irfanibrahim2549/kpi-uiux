@@ -180,6 +180,17 @@ function uid(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+const EMPTY_USER: UserProfile = {
+  id: "",
+  email: "",
+  full_name: "Memuat...",
+  job_title: "UI/UX Designer",
+  account_role: "member",
+  is_active: true,
+  status: "active",
+  created_at: "",
+};
+
 export function KpiProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -187,6 +198,7 @@ export function KpiProvider({ children }: { children: React.ReactNode }) {
 
   const realCurrentMonth = useMemo(() => getCurrentMonthKey(), []);
   const urlMonth = searchParams.get("month");
+  const supabaseEnabled = isSupabaseConfigured();
 
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [currentMonth, setCurrentMonthState] = useState<string>(() =>
@@ -196,18 +208,32 @@ export function KpiProvider({ children }: { children: React.ReactNode }) {
   const [isCloudConnected, setIsCloudConnected] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  const initialDemo = useMemo(() => createInitialDemoDataset(), []);
-  const [currentUser, setCurrentUser] = useState<UserProfile>(initialDemo.currentUser);
-  const [teamUsers, setTeamUsers] = useState<UserProfile[]>(initialDemo.users);
-  const [settings, setSettings] = useState<KpiSettings>(initialDemo.settings);
-  const [projects, setProjects] = useState<ProjectRelation[]>(initialDemo.projects);
-  const [allTasks, setAllTasks] = useState<MonthlyTask[]>(initialDemo.tasks);
+  const initialDemo = useMemo(
+    () => (supabaseEnabled ? null : createInitialDemoDataset()),
+    [supabaseEnabled]
+  );
+
+  const [currentUser, setCurrentUser] = useState<UserProfile>(
+    initialDemo ? initialDemo.currentUser : EMPTY_USER
+  );
+  const [teamUsers, setTeamUsers] = useState<UserProfile[]>(
+    initialDemo ? initialDemo.users : []
+  );
+  const [settings, setSettings] = useState<KpiSettings>(
+    initialDemo ? initialDemo.settings : DEFAULT_KPI_SETTINGS
+  );
+  const [projects, setProjects] = useState<ProjectRelation[]>(
+    initialDemo ? initialDemo.projects : []
+  );
+  const [allTasks, setAllTasks] = useState<MonthlyTask[]>(
+    initialDemo ? initialDemo.tasks : []
+  );
   const [allWawasanLogs, setAllWawasanLogs] = useState<MonthlyWawasanLog[]>(
-    initialDemo.wawasanLogs
+    initialDemo ? initialDemo.wawasanLogs : []
   );
   const [allAspectEvaluations, setAllAspectEvaluations] = useState<
     MonthlyAspectEvaluation[]
-  >(initialDemo.aspectEvaluations);
+  >(initialDemo ? initialDemo.aspectEvaluations : []);
 
   const [taskModalState, setTaskModalState] = useState<{
     open: boolean;
@@ -299,54 +325,59 @@ export function KpiProvider({ children }: { children: React.ReactNode }) {
     setCurrentMonth(realCurrentMonth);
   }, [realCurrentMonth, setCurrentMonth]);
 
-  // Initial load: Supabase live data OR Demo localStorage fallback
+  // Initial load + live Supabase Auth state subscription (re-hydrates immediately on login/logout!)
   useEffect(() => {
     let active = true;
+    const supabase = createClient();
 
-    async function bootstrap() {
-      const supabase = createClient();
-      if (!supabase || !isSupabaseConfigured()) {
-        // Local preview/demo mode with optional localStorage persistence
-        try {
-          const cached = window.localStorage.getItem(DEMO_STORAGE_KEY);
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (active && parsed && Array.isArray(parsed.tasks)) {
-              setCurrentUser(parsed.currentUser ?? initialDemo.currentUser);
-              setTeamUsers(parsed.users ?? initialDemo.users);
-              setSettings(parsed.settings ?? initialDemo.settings);
-              setProjects(parsed.projects ?? initialDemo.projects);
-              setAllTasks(parsed.tasks);
-              setAllWawasanLogs(parsed.wawasanLogs ?? initialDemo.wawasanLogs);
-              setAllAspectEvaluations(
-                parsed.aspectEvaluations ?? initialDemo.aspectEvaluations
-              );
-            }
-          }
-        } catch {
-          // use default demo dataset
-        }
-        if (active) {
-          setIsCloudConnected(false);
-          setIsLoading(false);
-        }
-        return;
-      }
-
+    if (!supabase || !supabaseEnabled) {
+      // Local preview/demo mode ONLY when Supabase env vars are not configured
       try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-
-        if (!user) {
-          if (active) {
-            setIsCloudConnected(false);
-            setIsLoading(false);
+        const cached = window.localStorage.getItem(DEMO_STORAGE_KEY);
+        if (cached && initialDemo) {
+          const parsed = JSON.parse(cached);
+          if (active && parsed && Array.isArray(parsed.tasks)) {
+            setCurrentUser(parsed.currentUser ?? initialDemo.currentUser);
+            setTeamUsers(parsed.users ?? initialDemo.users);
+            setSettings(parsed.settings ?? initialDemo.settings);
+            setProjects(parsed.projects ?? initialDemo.projects);
+            setAllTasks(parsed.tasks);
+            setAllWawasanLogs(parsed.wawasanLogs ?? initialDemo.wawasanLogs);
+            setAllAspectEvaluations(
+              parsed.aspectEvaluations ?? initialDemo.aspectEvaluations
+            );
           }
-          return;
         }
+      } catch {
+        // use default demo dataset
+      }
+      if (active) {
+        setIsCloudConnected(false);
+        setIsLoading(false);
+      }
+      return;
+    }
 
-        // Batched parallel fetches (audit bug #8 optimization — no per-month N+1!)
+    const resetCloudState = () => {
+      setCurrentUser(EMPTY_USER);
+      setTeamUsers([]);
+      setSettings(DEFAULT_KPI_SETTINGS);
+      setProjects([]);
+      setAllTasks([]);
+      setAllWawasanLogs([]);
+      setAllAspectEvaluations([]);
+      setIsCloudConnected(false);
+    };
+
+    const loadCloudDataForUser = async (user: {
+      id: string;
+      email?: string;
+      created_at?: string;
+      user_metadata?: Record<string, unknown>;
+    }) => {
+      if (!active) return;
+      setIsLoading(true);
+      try {
         const [
           profileRes,
           settingsRes,
@@ -355,7 +386,7 @@ export function KpiProvider({ children }: { children: React.ReactNode }) {
           wawasanRes,
           aspectsRes,
         ] = await Promise.all([
-          supabase.from("profiles").select("*").eq("id", user.id).single(),
+          supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
           supabase
             .from("kpi_settings")
             .select("*")
@@ -379,7 +410,7 @@ export function KpiProvider({ children }: { children: React.ReactNode }) {
 
         if (!active) return;
 
-        const prof: UserProfile = profileRes.data ?? {
+        const prof: UserProfile = (profileRes.data as UserProfile | null) ?? {
           id: user.id,
           email: user.email ?? "",
           full_name:
@@ -390,11 +421,15 @@ export function KpiProvider({ children }: { children: React.ReactNode }) {
             (user.user_metadata?.account_role as AccountRole) || "member",
           is_active: true,
           status: "active",
-          created_at: user.created_at,
+          created_at: user.created_at ?? new Date().toISOString(),
         };
 
         setCurrentUser(prof);
-        setSettings(settingsRes.data ? (settingsRes.data as KpiSettings) : DEFAULT_KPI_SETTINGS);
+        setSettings(
+          settingsRes.data
+            ? (settingsRes.data as KpiSettings)
+            : DEFAULT_KPI_SETTINGS
+        );
         setProjects((projectsRes.data ?? []) as ProjectRelation[]);
         setAllTasks(
           ((tasksRes.data ?? []) as MonthlyTask[]).map((t) => ({
@@ -408,17 +443,33 @@ export function KpiProvider({ children }: { children: React.ReactNode }) {
         );
 
         if (prof.account_role === "admin" || prof.account_role === "lead") {
-          const teamRes = await supabase
-            .from("profiles")
-            .select("*")
-            .order("created_at", { ascending: false });
-          if (active && teamRes.data) {
-            setTeamUsers(
-              (teamRes.data as UserProfile[]).map((u) => ({
-                ...u,
-                status: u.is_active ? "active" : "inactive",
-              }))
-            );
+          // Try enriched /api/admin/users first for pending invite status; fallback to profiles table
+          let loadedTeam = false;
+          try {
+            const apiRes = await fetch("/api/admin/users");
+            if (active && apiRes.ok) {
+              const json = (await apiRes.json()) as { users?: UserProfile[] };
+              if (json.users) {
+                setTeamUsers(json.users);
+                loadedTeam = true;
+              }
+            }
+          } catch {
+            // fallback below
+          }
+          if (!loadedTeam) {
+            const teamRes = await supabase
+              .from("profiles")
+              .select("*")
+              .order("created_at", { ascending: false });
+            if (active && teamRes.data) {
+              setTeamUsers(
+                (teamRes.data as UserProfile[]).map((u) => ({
+                  ...u,
+                  status: u.is_active ? "active" : "inactive",
+                }))
+              );
+            }
           }
         } else {
           setTeamUsers([prof]);
@@ -430,17 +481,45 @@ export function KpiProvider({ children }: { children: React.ReactNode }) {
       } finally {
         if (active) setIsLoading(false);
       }
-    }
+    };
 
-    bootstrap();
+    // 1. Initial session check
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!active) return;
+      if (user) {
+        void loadCloudDataForUser(user);
+      } else {
+        resetCloudState();
+        setIsLoading(false);
+      }
+    });
+
+    // 2. React immediately to login / logout / token refresh without requiring hard page reload
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === "SIGNED_OUT" || !session?.user) {
+        resetCloudState();
+        setIsLoading(false);
+      } else if (
+        event === "SIGNED_IN" ||
+        event === "USER_UPDATED" ||
+        event === "INITIAL_SESSION"
+      ) {
+        void loadCloudDataForUser(session.user);
+      }
+    });
+
     return () => {
       active = false;
+      subscription.unsubscribe();
     };
-  }, [initialDemo]);
+  }, [supabaseEnabled, initialDemo]);
 
-  // Debounced local persistence when not connected to Supabase (avoids blocking navigation)
+  // Debounced local persistence ONLY when Supabase is NOT configured
   useEffect(() => {
-    if (isLoading || isCloudConnected) return;
+    if (supabaseEnabled || isLoading || isCloudConnected) return;
     const handle = setTimeout(() => {
       try {
         window.localStorage.setItem(
@@ -461,6 +540,7 @@ export function KpiProvider({ children }: { children: React.ReactNode }) {
     }, 300);
     return () => clearTimeout(handle);
   }, [
+    supabaseEnabled,
     isLoading,
     isCloudConnected,
     currentUser,
