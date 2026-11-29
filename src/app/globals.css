@@ -1,0 +1,154 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   KPiX v2 Design Tokens — Synced 100% with Figma KPI-UI
+   Dark Mode (Default — Cocreate Midnight Indigo + Electric Violet)
+   ============================================================ */
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #0f1120;
+  --bg-sidebar: #131526;
+  --bg-panel: #16192c;
+  --bg-card: #1e2138;
+  --bg-card-hover: #262a46;
+  --bg-input: #121424;
+  --bg-subtle: #1a1d32;
+  --bg-brand: #7e6bf2;
+  --bg-brand-hover: #6d5ae6;
+  --bg-brand-soft: rgba(126, 107, 242, 0.16);
+
+  --text-primary: #f4f5fa;
+  --text-secondary: #9ba0bc;
+  --text-muted: #6b708e;
+  --text-on-brand: #ffffff;
+  --text-brand: #a293ff;
+
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-brand: rgba(126, 107, 242, 0.65);
+
+  --status-success: #34d399;
+  --status-success-bg: rgba(16, 185, 129, 0.15);
+  --status-danger: #fb7185;
+  --status-danger-bg: rgba(244, 63, 94, 0.15);
+  --status-warning: #fbbf24;
+  --status-warning-bg: rgba(245, 158, 11, 0.16);
+
+  --aspect-task: #7e6bf2;
+  --aspect-ds: #6366f1;
+  --aspect-usability: #9b7bf7;
+  --aspect-sop: #5b8def;
+  --aspect-wawasan: #38bdf8;
+  --aspect-absensi: #c084fc;
+
+  --shadow-card: 0 8px 24px rgba(8, 10, 26, 0.35);
+  --shadow-brand: 0 6px 20px rgba(126, 107, 242, 0.32);
+  --shadow-modal: 0 20px 48px rgba(5, 6, 20, 0.55);
+
+  color-scheme: dark;
+}
+
+/* Light Mode — Companion Lavender-Slate Theme */
+[data-theme="light"] {
+  --bg-canvas: #f3f4fa;
+  --bg-sidebar: #fafbfd;
+  --bg-panel: #ffffff;
+  --bg-card: #f7f8fd;
+  --bg-card-hover: #eef0fa;
+  --bg-input: #ffffff;
+  --bg-subtle: #ebeef8;
+  --bg-brand: #6c5ce7;
+  --bg-brand-hover: #5b4bd6;
+  --bg-brand-soft: rgba(108, 92, 231, 0.12);
+
+  --text-primary: #14162b;
+  --text-secondary: #4e5470;
+  --text-muted: #7d829e;
+  --text-on-brand: #ffffff;
+  --text-brand: #6150e0;
+
+  --border-subtle: rgba(20, 22, 43, 0.08);
+  --border-default: rgba(20, 22, 43, 0.14);
+  --border-brand: rgba(108, 92, 231, 0.55);
+
+  --status-success: #059669;
+  --status-success-bg: rgba(16, 185, 129, 0.12);
+  --status-danger: #e11d48;
+  --status-danger-bg: rgba(244, 63, 94, 0.11);
+  --status-warning: #d97706;
+  --status-warning-bg: rgba(245, 158, 11, 0.13);
+
+  --aspect-task: #6c5ce7;
+  --aspect-ds: #4f46e5;
+  --aspect-usability: #7c3aed;
+  --aspect-sop: #3b71de;
+  --aspect-wawasan: #0284c7;
+  --aspect-absensi: #9333ea;
+
+  --shadow-card: 0 8px 24px rgba(20, 22, 43, 0.06);
+  --shadow-brand: 0 6px 20px rgba(108, 92, 231, 0.28);
+  --shadow-modal: 0 20px 48px rgba(20, 22, 43, 0.16);
+
+  color-scheme: light;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle custom scrollbars matching Dark/Light indigo surfaces */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Custom Range Slider */
+input[type="range"].kpix-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  outline: none;
+}
+input[type="range"].kpix-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 3px solid var(--bg-brand);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(126, 107, 242, 0.35);
+}
+input[type="range"].kpix-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 3px solid var(--bg-brand);
+  cursor: pointer;
+}
