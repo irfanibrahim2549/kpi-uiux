@@ -483,31 +483,56 @@ export function KpiProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    // Track loaded user to prevent redundant reloads when browser tab regains focus
+    // (Supabase fires SIGNED_IN on visibilitychange when switching tabs / minimizing)
+    let loadedUserId: string | null = null;
+    let inFlightUserId: string | null = null;
+
+    const ensureLoadedForUser = (
+      user: {
+        id: string;
+        email?: string;
+        created_at?: string;
+        user_metadata?: Record<string, unknown>;
+      },
+      force = false
+    ) => {
+      if (!force && (loadedUserId === user.id || inFlightUserId === user.id)) {
+        return;
+      }
+      inFlightUserId = user.id;
+      void loadCloudDataForUser(user).finally(() => {
+        if (inFlightUserId === user.id) inFlightUserId = null;
+        loadedUserId = user.id;
+      });
+    };
+
     // 1. Initial session check
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (!active) return;
       if (user) {
-        void loadCloudDataForUser(user);
+        ensureLoadedForUser(user);
       } else {
+        loadedUserId = null;
         resetCloudState();
         setIsLoading(false);
       }
     });
 
-    // 2. React immediately to login / logout / token refresh without requiring hard page reload
+    // 2. React to real login / logout / account update without wiping state on tab focus
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       if (event === "SIGNED_OUT" || !session?.user) {
+        loadedUserId = null;
+        inFlightUserId = null;
         resetCloudState();
         setIsLoading(false);
-      } else if (
-        event === "SIGNED_IN" ||
-        event === "USER_UPDATED" ||
-        event === "INITIAL_SESSION"
-      ) {
-        void loadCloudDataForUser(session.user);
+      } else if (event === "USER_UPDATED") {
+        ensureLoadedForUser(session.user, true);
+      } else if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+        ensureLoadedForUser(session.user, false);
       }
     });
 
