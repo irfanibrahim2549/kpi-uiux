@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Plus, Save, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useKpi } from "@/context/KpiProvider";
@@ -30,7 +30,13 @@ export default function AspectsPage() {
     [projects]
   );
 
+  const lastSyncKeyRef = useRef<string>("");
+
   useEffect(() => {
+    const syncKey = `${currentMonth}:${currentMonthAspectEval?.id ?? "none"}:${currentMonthAspectEval?.updated_at ?? ""}`;
+    if (lastSyncKeyRef.current === syncKey) return;
+    lastSyncKeyRef.current = syncKey;
+
     setDsScore(currentMonthAspectEval?.design_system_score ?? 0);
     setDsNotes(currentMonthAspectEval?.design_system_notes ?? "");
     setDsLinks(currentMonthAspectEval?.design_system_links ?? {});
