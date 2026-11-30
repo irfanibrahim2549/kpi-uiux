@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { RotateCcw, Save } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -34,11 +34,20 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
+  const lastSettingsKeyRef = useRef<string>("");
+  const lastProfileKeyRef = useRef<string>("");
+
   useEffect(() => {
+    const key = JSON.stringify(settings);
+    if (lastSettingsKeyRef.current === key) return;
+    lastSettingsKeyRef.current = key;
     setDraft(settings);
   }, [settings]);
 
   useEffect(() => {
+    const key = `${currentUser.id}:${currentUser.full_name}:${currentUser.job_title}`;
+    if (lastProfileKeyRef.current === key) return;
+    lastProfileKeyRef.current = key;
     setFullName(currentUser.full_name);
     setJobTitle(currentUser.job_title);
   }, [currentUser]);

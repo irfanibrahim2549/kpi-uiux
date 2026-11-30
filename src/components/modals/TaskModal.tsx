@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ExternalLink,
@@ -79,8 +79,24 @@ export function TaskModal() {
   const [quickProjectName, setQuickProjectName] = useState("");
   const [quickProjectType, setQuickProjectType] = useState<ProjectType>("UI Design");
 
+  // Guard: only initialize form ONCE per modal open session so background updates
+  // (e.g. tab switch or adding a quick project) NEVER wipe user-typed inputs!
+  const initSessionRef = useRef<string | null>(null);
+  const activeProjectsRef = useRef(activeProjects);
+  activeProjectsRef.current = activeProjects;
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initSessionRef.current = null;
+      return;
+    }
+
+    const sessionKey = `${editing?.id ?? "new"}:${currentMonth}`;
+    if (initSessionRef.current === sessionKey) {
+      return;
+    }
+    initSessionRef.current = sessionKey;
+
     setErrorMsg("");
     setDirty(false);
     setQuickProjectOpen(false);
@@ -114,7 +130,7 @@ export function TaskModal() {
       setNotes(editing.notes);
     } else {
       const smartDate = getSmartDefaultDateForMonth(currentMonth);
-      const firstProj = activeProjects[0];
+      const firstProj = activeProjectsRef.current[0];
       setTitle("");
       setProjectRelationId(firstProj?.id ?? "");
       setProjectRelation(firstProj?.name ?? "");
@@ -135,7 +151,7 @@ export function TaskModal() {
       setPicValidation("");
       setNotes("");
     }
-  }, [open, editing, currentMonth, activeProjects]);
+  }, [open, editing, currentMonth]);
 
   const derivedMonth = useMemo(() => {
     const src = endDate || startDate;
